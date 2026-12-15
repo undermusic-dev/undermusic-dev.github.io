@@ -13,19 +13,31 @@
   const target = new URL(LOCAL_CALLBACK);
   const status = document.getElementById("status");
   const continueLink = document.getElementById("continue-link");
+  let invalidParameters = false;
 
   for (const [name, maximum] of ALLOWED) {
-    const value = incoming.searchParams.get(name);
-    if (value !== null && value.length <= maximum) {
+    const values = incoming.searchParams.getAll(name);
+    if (values.length > 1) {
+      invalidParameters = true;
+      continue;
+    }
+    if (values.length === 1) {
+      const value = values[0];
+      if (value.length === 0 || value.length > maximum) {
+        invalidParameters = true;
+        continue;
+      }
       target.searchParams.set(name, value);
     }
   }
 
   history.replaceState(null, "", incoming.pathname);
 
-  const hasState = target.searchParams.has("state");
-  const hasResult = target.searchParams.has("code") || target.searchParams.has("error");
-  if (!hasState || !hasResult) {
+  const hasState = Boolean(target.searchParams.get("state"));
+  const hasCode = target.searchParams.has("code");
+  const hasError = target.searchParams.has("error");
+  const hasExactlyOneResult = hasCode !== hasError;
+  if (invalidParameters || !hasState || !hasExactlyOneResult) {
     status.textContent = "El retorno de Mercado Libre está incompleto. Volvé a iniciar la conexión desde la aplicación local.";
     return;
   }
